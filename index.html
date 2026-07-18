@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Dynamic Density Signal Dashboard</title>
+    <style>
+        body { font-family: system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; background: #1a1a1a; color: white; padding: 20px; margin: 0; }
+        .dashboard { display: flex; gap: 50px; flex-wrap: wrap; justify-content: center; margin-top: 20px;}
+        .controls { background: #2a2a2a; padding: 25px; border-radius: 8px; border: 1px solid #444; }
+        .intersection { position: relative; width:560px; height:560px; background: #222; display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 1fr 1fr 1fr; border-radius: 8px; overflow: visible; }
+        .lane { display: flex; flex-direction: column; align-items: center; justify-content: center; padding:6px; background: #333; border: 2px dashed #666; transition: 0.3s; }
+        .lane.N { grid-column: 2; grid-row: 1; border-bottom: none; }
+        .lane.S { grid-column: 2; grid-row: 3; border-top: none; }
+        .lane.W { grid-column: 1; grid-row: 2; border-right: none; }
+        .lane.E { grid-column: 3; grid-row: 2; border-left: none; }
+        .center { grid-column: 2; grid-row: 2; background: #444; }
+        .light { width:18px; height:18px; border-radius: 50%; background: #500; margin-top: 10px; box-shadow: inset 0 0 5px rgba(0,0,0,0.8); }
+        .active-green { background: #3a4a3a; border-color: #0f0; }
+        .active-green .light { background: #0f0; box-shadow: 0 0 20px #0f0; }
+        input { width: 60px; background: #111; color: white; border: 1px solid #555; border-radius: 4px; padding: 6px; text-align: center; }
+        button { width: 100%; padding: 12px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; margin-top: 15px; font-weight: bold;}
+        button:hover { background: #0056b3; }
+        .status-panel { margin-top: 20px; padding-top: 15px; border-top: 1px solid #444; }
+        .highlight { color: #0f0; font-weight: bold; font-size: 1.2em; }
+    
+body{
+background:#0f172a;
+font-family:Inter,system-ui,sans-serif;
+}
+.dashboard{align-items:flex-start;}
+.controls,.intersection{
+background:#1e293b;
+border:1px solid #334155;
+border-radius:18px;
+box-shadow:0 10px 25px rgba(0,0,0,.35);
+}
+.controls{min-width:320px}
+button{
+background:linear-gradient(90deg,#2563eb,#3b82f6);
+border-radius:10px;
+transition:.25s;
+}
+button:hover{
+transform:translateY(-2px);
+box-shadow:0 0 18px rgba(59,130,246,.5);
+}
+input{
+border-radius:8px;
+}
+.lane{
+background:#2b2b2b;
+border:2px solid #555;
+position:relative;
+}
+.lane::after{
+content:"";
+position:absolute;
+left:50%;
+top:15%;
+bottom:15%;
+width:3px;
+background:repeating-linear-gradient(to bottom,#fff 0 10px,transparent 10px 20px);
+opacity:.45;
+}
+.center{
+background:#3b3b3b;
+position:relative;
+}
+.center::before,.center::after{
+content:"";
+position:absolute;
+background:#fff;
+opacity:.15;
+}
+.center::before{
+width:100%;
+height:3px;
+top:50%;
+left:0;
+}
+.center::after{
+height:100%;
+width:3px;
+left:50%;
+top:15%;
+}
+.active-green{
+background:#1f5133!important;
+border-color:#22c55e!important;
+transform:scale(1.03);
+}
+.status-panel{
+border-top:1px solid #475569;
+margin-top:25px;
+}
+.analytics{
+margin-top:20px;
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:10px;
+}
+.card{
+background:#0f172a;
+padding:12px;
+border-radius:10px;
+text-align:center;
+border:1px solid #334155;
+}
+.bar{
+height:8px;
+background:#334155;
+border-radius:5px;
+overflow:hidden;
+margin-top:8px;
+}
+.fill{
+height:100%;
+background:#22c55e;
+}
+
+</style>
+</head>
+<body>
+    <h1>🚦 Smart Traffic Signal Optimizer</h1>
+    <p>Adaptive Dynamic Programming based signal allocation with live traffic analytics.</p>
+
+    <div class="dashboard">
+        <div class="controls">
+            <h3>Vehicle Density Input</h3>
+            <div id="inputs">
+                <p>North Lane: <input type="number" id="den-N" value="15"></p>
+                <p>South Lane: <input type="number" id="den-S" value="10"></p>
+                <p>East Lane:  <input type="number" id="den-E" value="30"></p>
+                <p>West Lane:  <input type="number" id="den-W" value="5"></p>
+            </div>
+            <button onclick="submitDensity()">Compute Optimal Plan</button>
+            
+            <div class="status-panel">
+                <h4>Live Cycle State</h4>
+                <p>Green Light: <span id="active-lane" class="highlight">N/A</span></p>
+                <p>Time Left: <span id="time-left" class="highlight">0</span>s</p>
+            </div>
+        
+<div class="analytics">
+<div class="card"><small>Vehicles</small><h2 id="vehicle-count">60</h2></div>
+<div class="card"><small>Efficiency</small><h2>92%</h2></div>
+<div class="card"><small>Cycle</small><h2 id="cycle-count">1</h2></div>
+<div class="card"><small>Fixed vs DP</small><small>20s → Optimized</small></div>
+</div>
+
+</div>
+
+        <div class="intersection">
+            <div class="lane N" id="lane-N"><b>North</b><br>Vol: <span class="vol">15</span><div class="bar"><div class="fill" style="width:50%"></div></div><br>Time: <span class="time">20</span>s<div class="light"></div></div>
+            <div class="lane W" id="lane-W"><b>West</b><br>Vol: <span class="vol">5</span><div class="bar"><div class="fill" style="width:15%"></div></div><br>Time: <span class="time">20</span>s<div class="light"></div></div>
+            <div class="center"></div>
+            <div class="lane E" id="lane-E"><b>East</b><br>Vol: <span class="vol">30</span><div class="bar"><div class="fill" style="width:100%"></div></div><br>Time: <span class="time">20</span>s<div class="light"></div></div>
+            <div class="lane S" id="lane-S"><b>South</b><br>Vol: <span class="vol">10</span><div class="bar"><div class="fill" style="width:35%"></div></div><br>Time: <span class="time">20</span>s<div class="light"></div></div>
+        </div>
+    </div>
+
+    <script>
+        let timings = { N: 20, E: 20, S: 20, W: 20 };
+        const order = ['N', 'E', 'S', 'W']; 
+        let currentIndex = 0;
+        let currentTimer = null;
+        let timeLeft = 0;
+
+        // Fetch DP allocation from backend
+        async function submitDensity() {
+            const data = {
+                N: parseInt(document.getElementById('den-N').value),
+                S: parseInt(document.getElementById('den-S').value),
+                E: parseInt(document.getElementById('den-E').value),
+                W: parseInt(document.getElementById('den-W').value)
+            };
+
+            try {
+                const res = await fetch('/api/density', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                
+                const result = await res.json();
+                if (result.status === "success") {
+                    timings = result.plan;
+                    
+                    // Update UI Labels
+                    let total=0;
+                    order.forEach(dir => {
+                        total+=data[dir];
+                        document.querySelector(`#lane-${dir} .vol`).innerText=data[dir];
+                        document.querySelector(`#lane-${dir} .time`).innerText=timings[dir];
+                        document.querySelector(`#lane-${dir} .fill`).style.width=Math.min(data[dir]*3.3,100)+'%';
+                    });
+                    document.getElementById('vehicle-count').innerText=total;
+                }
+            } catch (err) {
+                console.error("API Error: ", err);
+            }
+        }
+
+        // Manage the physical light loop state
+        function cycleLights() {
+            order.forEach(dir => document.getElementById(`lane-${dir}`).classList.remove('active-green'));
+            
+            const currentDir = order[currentIndex];
+            document.getElementById(`lane-${currentDir}`).classList.add('active-green');
+            
+            const names = { N: 'North', S: 'South', E: 'East', W: 'West' };
+            document.getElementById('active-lane').innerText = names[currentDir];
+            
+            timeLeft = timings[currentDir];
+            
+            if (currentTimer) clearInterval(currentTimer);
+            
+            currentTimer = setInterval(() => {
+                document.getElementById('time-left').innerText = timeLeft;
+                if (timeLeft <= 0) {
+                    clearInterval(currentTimer);
+                    currentIndex = (currentIndex + 1) % order.length; // Move to next lane
+                    cycleLights(); 
+                }
+                timeLeft--;
+            }, 1000); // 1000ms real-time (can be sped up for testing)
+        }
+
+        // Start the intersection loop
+        cycleLights();
+    </script>
+</body>
+</html>
